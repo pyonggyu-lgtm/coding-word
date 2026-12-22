@@ -41,13 +41,17 @@ export const setConfusing = (uid, id, confusing) => updateDoc(termDoc(uid, id), 
 
 export const removeTerm = (uid, id) => deleteDoc(termDoc(uid, id));
 
-// 트랜잭션은 서버와 연결됐을 때만 성공하므로 계정마다 한 번만 넣을 수 있다.
+// 트랜잭션은 서버와 연결됐을 때만 성공하므로 용어마다 한 번만 넣을 수 있다.
+// seeded에는 넣은 기본 용어 수를 적는다. 처음 10개만 있던 때에는 true로 적었다.
 export const seedOnce = (uid, terms) =>
   runTransaction(db, async (tx) => {
     const userDoc = doc(db, 'users', uid);
-    if ((await tx.get(userDoc)).exists()) return;
-    for (const t of terms) tx.set(termDoc(uid, termId(t.term)), t);
-    tx.set(userDoc, { seeded: true });
+    const { seeded = 0 } = (await tx.get(userDoc)).data() ?? {};
+    const fresh = terms.slice(seeded === true ? 10 : seeded);
+    if (!fresh.length) return;
+    const saved = await Promise.all(fresh.map((t) => tx.get(termDoc(uid, termId(t.term)))));
+    fresh.forEach((t, i) => { if (!saved[i].exists()) tx.set(saved[i].ref, t); });
+    tx.set(userDoc, { seeded: terms.length });
   });
 
 export const pendingWrites = () => waitForPendingWrites(db);

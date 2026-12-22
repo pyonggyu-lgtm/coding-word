@@ -47,9 +47,9 @@ test('헷갈린다고 표시한 용어만 골라 그 안에서 찾는다', () =>
   assert.deepEqual(searchTerms([starred, off, env], '에이피', true), []);
 });
 
-test('기본 용어는 서로 다른 10개이고 영문에는 한글 읽기가 있다', () => {
-  assert.equal(SEED_TERMS.length, 10);
-  assert.equal(new Set(SEED_TERMS.map((t) => termId(t.term))).size, 10);
+test('기본 용어는 서로 다른 30개이고 영문에는 한글 읽기가 있다', () => {
+  assert.equal(SEED_TERMS.length, 30);
+  assert.equal(new Set(SEED_TERMS.map((t) => termId(t.term))).size, 30);
   for (const t of SEED_TERMS) {
     assert.ok(t.meaning);
     if (/^[a-z]/i.test(t.term)) assert.ok(t.reading, t.term);
