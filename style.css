@@ -6,6 +6,7 @@
   --muted: light-dark(#56625e, #a3b0ab);
   --line: light-dark(#d5dbd8, #3a4441);
   --accent: #1f6f5c;
+  --star: light-dark(#8a5a00, #ffc94d);
   --danger: light-dark(#b3261e, #ff9c94);
 }
 
@@ -64,7 +65,10 @@ header { display: flex; align-items: center; justify-content: space-between; }
 }
 
 #list { display: grid; gap: 8px; margin: 8px 0; padding: 0; list-style: none; }
-#list button { width: 100%; padding: 12px 14px; text-align: left; white-space: normal; }
+#list li { display: flex; gap: 8px; }
+#list .term { flex: 1; min-width: 0; padding: 12px 14px; text-align: left; white-space: normal; }
+.star { min-width: 48px; padding: 8px; font-size: 1.3rem; }
+[aria-pressed="true"] { border-color: var(--star); color: var(--star); }
 #list strong { display: block; }
 #list span { color: var(--muted); white-space: pre-line; }
 

@@ -7,6 +7,8 @@ const $ = (id) => document.getElementById(id);
 let uid = null;
 let terms = [];
 let editingId = null;
+let confusingOnly = false;
+const revealed = new Set();
 let stopWatching = () => {};
 let pendingCheck = 0;
 
@@ -49,20 +51,46 @@ function write(promise) {
 }
 
 function render() {
-  const found = searchTerms(terms, $('search').value);
+  const found = searchTerms(terms, $('search').value, confusingOnly);
   $('list').replaceChildren(...found.map((t) => {
     const button = document.createElement('button');
     button.type = 'button';
+    button.className = 'term';
     const name = document.createElement('strong');
     name.textContent = label(t);
     const meaning = document.createElement('span');
     meaning.textContent = t.meaning;
     button.append(name, meaning);
-    button.addEventListener('click', () => openEditor(t));
+    if (confusingOnly) {
+      const show = (on) => {
+        meaning.textContent = on ? t.meaning : '눌러서 뜻 보기';
+        button.setAttribute('aria-expanded', on);
+      };
+      show(revealed.has(t.id));
+      button.addEventListener('click', () => {
+        if (!revealed.delete(t.id)) revealed.add(t.id);
+        show(revealed.has(t.id));
+      });
+    } else {
+      button.addEventListener('click', () => openEditor(t));
+    }
+    const star = document.createElement('button');
+    star.type = 'button';
+    star.className = 'star';
+    star.textContent = t.confusing ? '★' : '☆';
+    star.setAttribute('aria-label', `${t.term} 헷갈림 표시`);
+    star.setAttribute('aria-pressed', !!t.confusing);
+    star.addEventListener('click', () => write(store.setConfusing(uid, t.id, !t.confusing)));
     const item = document.createElement('li');
-    item.append(button);
+    item.append(button, star);
     return item;
   }));
+  const count = terms.filter((t) => t.confusing).length;
+  $('confusing-btn').textContent = `★ 헷갈리는 것만 (${count})`;
+  $('confusing-btn').setAttribute('aria-pressed', confusingOnly);
+  $('empty').textContent = confusingOnly && count === 0
+    ? '헷갈리는 용어가 없습니다. 전체 목록에서 용어 옆의 ☆을 눌러 표시해 보세요.'
+    : '찾는 용어가 없습니다';
   $('empty').hidden = found.length > 0;
 }
 
@@ -83,6 +111,7 @@ $('form').addEventListener('submit', (event) => {
     term: $('term').value.trim(),
     reading: $('reading').value.trim(),
     meaning: $('meaning').value.trim(),
+    confusing: !!terms.find((t) => t.id === editingId)?.confusing,
   };
   if (!data.term || !data.meaning) return showFormError('용어와 뜻을 모두 입력해 주세요.');
   const id = termId(data.term);
@@ -102,6 +131,11 @@ $('delete-btn').addEventListener('click', () => {
 $('cancel-btn').addEventListener('click', () => $('editor').close());
 $('add-btn').addEventListener('click', () => openEditor());
 $('search').addEventListener('input', render);
+$('confusing-btn').addEventListener('click', () => {
+  confusingOnly = !confusingOnly;
+  revealed.clear();
+  render();
+});
 $('login-btn').addEventListener('click', () => {
   showMessage('');
   store.login().catch(showError);
@@ -113,6 +147,8 @@ store.watchUser((user) => {
   stopWatching = () => {};
   uid = user?.uid ?? null;
   terms = [];
+  confusingOnly = false;
+  revealed.clear();
   $('list').replaceChildren();
   $('empty').hidden = true;
   $('search').value = '';
@@ -134,7 +170,7 @@ store.watchUser((user) => {
 });
 
 $('export-btn').addEventListener('click', () => {
-  const data = terms.map(({ term, reading, meaning }) => ({ term, reading, meaning }));
+  const data = terms.map(({ term, reading, meaning, confusing }) => ({ term, reading, meaning, confusing: !!confusing }));
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
   );

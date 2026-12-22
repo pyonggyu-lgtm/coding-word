@@ -39,6 +39,14 @@ test('검색어가 비어 있으면 전체를 돌려준다', () => {
   assert.deepEqual(searchTerms([commit, api], '  '), [commit, api]);
 });
 
+test('헷갈린다고 표시한 용어만 골라 그 안에서 찾는다', () => {
+  const starred = { ...commit, confusing: true };
+  const off = { ...api, confusing: false };
+  assert.deepEqual(searchTerms([starred, off, env], '', true), [starred]);
+  assert.deepEqual(searchTerms([starred, off, env], '커밋', true), [starred]);
+  assert.deepEqual(searchTerms([starred, off, env], '에이피', true), []);
+});
+
 test('기본 용어는 서로 다른 10개이고 영문에는 한글 읽기가 있다', () => {
   assert.equal(SEED_TERMS.length, 10);
   assert.equal(new Set(SEED_TERMS.map((t) => termId(t.term))).size, 10);

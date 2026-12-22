@@ -4,7 +4,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, doc, onSnapshot, writeBatch, deleteDoc, runTransaction, waitForPendingWrites,
+  collection, doc, onSnapshot, writeBatch, updateDoc, deleteDoc, runTransaction, waitForPendingWrites,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { termId } from './terms.js';
@@ -36,6 +36,8 @@ export function saveTerm(uid, data, oldId) {
   if (oldId && oldId !== id) batch.delete(termDoc(uid, oldId));
   return batch.commit();
 }
+
+export const setConfusing = (uid, id, confusing) => updateDoc(termDoc(uid, id), { confusing });
 
 export const removeTerm = (uid, id) => deleteDoc(termDoc(uid, id));
 
