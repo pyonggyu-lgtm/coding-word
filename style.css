@@ -81,3 +81,6 @@ dialog::backdrop { background: rgb(0 0 0 / 50%); }
 .field label { flex-basis: 100%; }
 .field input, .field textarea { flex: 1; width: auto; min-width: 0; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.mic { align-self: flex-start; min-width: 84px; }
+.mic.on { border-color: var(--danger); color: var(--danger); }

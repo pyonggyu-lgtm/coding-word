@@ -132,3 +132,63 @@ store.watchUser((user) => {
   });
   checkPending();
 });
+
+$('export-btn').addEventListener('click', () => {
+  const data = terms.map(({ term, reading, meaning }) => ({ term, reading, meaning }));
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+  );
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `coding-word-${new Date().toLocaleDateString('sv-SE')}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $('menu').open = false;
+});
+
+const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
+const VOICE_ERRORS = {
+  'not-allowed': '마이크 사용을 허용해 주세요. 직접 입력할 수도 있습니다.',
+  'audio-capture': '마이크를 찾을 수 없습니다. 직접 입력해 주세요.',
+  network: '음성 입력에는 인터넷이 필요합니다. 직접 입력해 주세요.',
+  'no-speech': '말소리가 들리지 않았습니다. 다시 눌러 말해 주세요.',
+};
+let listening = null;
+
+function toggleVoice(button, input) {
+  if (listening) return listening.stop();
+  const recognition = new Recognition();
+  recognition.lang = 'ko-KR';
+  recognition.onresult = (event) => {
+    const text = event.results[0][0].transcript.trim();
+    const before = input.value.trim();
+    input.value = input.id === 'meaning' && before ? `${before} ${text}` : text;
+  };
+  recognition.onerror = (event) => {
+    if (event.error === 'aborted') return;
+    showFormError(VOICE_ERRORS[event.error] ?? `음성 입력에 실패했습니다. (${event.error})`);
+  };
+  recognition.onend = () => {
+    listening = null;
+    button.textContent = '말하기';
+    button.classList.remove('on');
+  };
+  showFormError('');
+  recognition.start();
+  listening = recognition;
+  button.textContent = '듣는 중';
+  button.classList.add('on');
+}
+
+if (Recognition) {
+  for (const id of ['term', 'reading', 'meaning']) {
+    const input = $(id);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mic';
+    button.textContent = '말하기';
+    button.addEventListener('click', () => toggleVoice(button, input));
+    input.after(button);
+  }
+  $('editor').addEventListener('close', () => listening?.abort());
+}
