@@ -1,0 +1,134 @@
+import { SEED_TERMS } from './seed.js';
+import { termId, label, sortTerms, searchTerms } from './terms.js';
+import * as store from './store.js';
+
+const $ = (id) => document.getElementById(id);
+
+let uid = null;
+let terms = [];
+let editingId = null;
+let stopWatching = () => {};
+let pendingCheck = 0;
+
+function showText(id, text) {
+  $(id).textContent = text;
+  $(id).hidden = !text;
+}
+const showMessage = (text) => showText('message', text);
+const showFormError = (text) => showText('form-error', text);
+
+const ERRORS = {
+  'permission-denied': '이 계정에는 접근 권한이 없습니다. 로그인한 계정과 Firebase 접근 규칙을 확인해 주세요.',
+  'resource-exhausted': '오늘의 무료 사용량을 모두 썼습니다. 내일 다시 시도해 주세요.',
+  'auth/popup-blocked': '로그인 창이 차단되었습니다. 이 사이트의 팝업을 허용해 주세요.',
+  'auth/network-request-failed': '인터넷 연결을 확인해 주세요.',
+  'auth/unauthorized-domain': 'Firebase의 승인된 도메인에 이 사이트 주소를 추가해 주세요.',
+};
+const IGNORED = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request'];
+
+function showError(error) {
+  console.error(error);
+  if (IGNORED.includes(error.code)) return;
+  showMessage(ERRORS[error.code] ?? `오류가 발생했습니다. (${error.code ?? error.message})`);
+}
+
+// 서버가 모든 변경을 확인할 때까지 "동기화 대기 중"을 보여준다.
+function checkPending() {
+  const check = ++pendingCheck;
+  $('pending').hidden = false;
+  store.pendingWrites()
+    .catch(() => {}) // 로그아웃하면 대기가 취소된다.
+    .then(() => { if (check === pendingCheck) $('pending').hidden = true; });
+}
+
+// 오프라인에서는 서버 응답이 오지 않으므로 기다리지 않는다.
+function write(promise) {
+  showMessage('');
+  promise.catch(showError);
+  checkPending();
+}
+
+function render() {
+  const found = searchTerms(terms, $('search').value);
+  $('list').replaceChildren(...found.map((t) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const name = document.createElement('strong');
+    name.textContent = label(t);
+    const meaning = document.createElement('span');
+    meaning.textContent = t.meaning;
+    button.append(name, meaning);
+    button.addEventListener('click', () => openEditor(t));
+    const item = document.createElement('li');
+    item.append(button);
+    return item;
+  }));
+  $('empty').hidden = found.length > 0;
+}
+
+function openEditor(t) {
+  editingId = t?.id ?? null;
+  $('editor-title').textContent = t ? '용어 수정' : '용어 추가';
+  $('term').value = t?.term ?? '';
+  $('reading').value = t?.reading ?? '';
+  $('meaning').value = t?.meaning ?? '';
+  $('delete-btn').hidden = !t;
+  showFormError('');
+  $('editor').showModal();
+}
+
+$('form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const data = {
+    term: $('term').value.trim(),
+    reading: $('reading').value.trim(),
+    meaning: $('meaning').value.trim(),
+  };
+  if (!data.term || !data.meaning) return showFormError('용어와 뜻을 모두 입력해 주세요.');
+  const id = termId(data.term);
+  if (id !== editingId && terms.some((t) => t.id === id)) {
+    return showFormError('이미 저장된 용어입니다.');
+  }
+  write(store.saveTerm(uid, data, editingId));
+  $('editor').close();
+});
+
+$('delete-btn').addEventListener('click', () => {
+  if (!confirm(`"${$('term').value}" 용어를 삭제할까요?`)) return;
+  write(store.removeTerm(uid, editingId));
+  $('editor').close();
+});
+
+$('cancel-btn').addEventListener('click', () => $('editor').close());
+$('add-btn').addEventListener('click', () => openEditor());
+$('search').addEventListener('input', render);
+$('login-btn').addEventListener('click', () => {
+  showMessage('');
+  store.login().catch(showError);
+});
+$('logout-btn').addEventListener('click', () => store.logout().catch(showError));
+
+store.watchUser((user) => {
+  stopWatching();
+  stopWatching = () => {};
+  uid = user?.uid ?? null;
+  terms = [];
+  $('list').replaceChildren();
+  $('empty').hidden = true;
+  $('search').value = '';
+  $('menu').open = false;
+  if ($('editor').open) $('editor').close();
+  $('login').hidden = !!user;
+  $('main').hidden = !user;
+  if (!user) return;
+
+  showMessage('');
+  stopWatching = store.watchTerms(uid, (list) => {
+    terms = sortTerms(list);
+    render();
+  }, showError);
+  store.seedOnce(uid, SEED_TERMS).catch((error) => {
+    if (error.code !== 'unavailable') showError(error); // 오프라인이면 다음 실행 때 다시 확인한다.
+  });
+  checkPending();
+});
