@@ -192,3 +192,5 @@ if (Recognition) {
   }
   $('editor').addEventListener('close', () => listening?.abort());
 }
+
+navigator.serviceWorker?.register('sw.js').catch(console.error);
