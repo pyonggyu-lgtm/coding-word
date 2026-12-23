@@ -17,7 +17,7 @@ Object.assign(window, { __docs: docs, __emit: emit, __setPending: (n) => { pendi
 
 export const watchUser = (callback) => { onUser = callback; setTimeout(() => callback({ uid: 'me' })); };
 export const login = async () => onUser({ uid: 'me' });
-export const logout = async () => { window.__loggedOut = true; onUser(null); };
+export const logout = async () => { window.__loggedOut = true; onUser(null); return true; };
 export const watchTerms = (uid, onChange) => {
   setTimeout(() => { onList = onChange; emit(); }, opt.load ?? 0);
   return () => { onList = null; };

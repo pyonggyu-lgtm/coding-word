@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; connect-src 'self' https://*.googleapis.com https://www.gstatic.com; frame-src https://coding-word.firebaseapp.com; img-src 'self'; style-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'">
   <meta name="theme-color" content="#1f6f5c">
   <title>코딩 용어 사전</title>
   <link rel="manifest" href="manifest.webmanifest">
@@ -23,9 +24,11 @@
         <summary>메뉴</summary>
         <div class="menu-items">
           <button id="export-btn" type="button">내보내기</button>
+          <button id="import-btn" type="button">가져오기</button>
           <button id="logout-btn" type="button">로그아웃</button>
         </div>
       </details>
+      <input id="import-file" type="file" accept=".json,application/json" aria-label="백업 파일" hidden>
     </header>
     <div class="bar">
       <input id="search" type="search" placeholder="용어나 뜻 검색" aria-label="검색">

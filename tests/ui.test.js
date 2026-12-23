@@ -120,3 +120,47 @@ ui('입력한 HTML을 실행하지 않는다', async () => {
   const page = await browser.open({ docs: { t_x: { term: '<img src=x onerror=window.__xss=1>', reading: '', meaning: '<b>x</b>' } } });
   assert.deepEqual(await page.run(`await wait(200); return [!!window.__xss, document.querySelectorAll('#list img, #list b').length]`), [false, 0]);
 });
+
+ui('백업 파일에서 없는 용어만 가져온다', async () => {
+  const page = await browser.open({ docs: DOCS });
+  assert.deepEqual(await page.run(`
+    const load = async (text) => {
+      const files = new DataTransfer(); files.items.add(new File([text], 'b.json'));
+      $('import-file').files = files.files; $('import-file').dispatchEvent(new Event('change')); await wait(100);
+    };
+    await load('{"a":1}'); const bad = [$('message').hidden, names().length]; $('message-close').click();
+    await load(JSON.stringify([{ term: 'GIT', meaning: '옛 뜻' }, { term: 'new', reading: '뉴', meaning: 'x', confusing: true }, { term: 'New', meaning: 'y' }]));
+    return [...bad, __asked.length, names().length, __docs.get('t_git').meaning, __docs.get('t_new')];`),
+  [false, 3, 1, 4, DOCS.t_git.meaning, { term: 'new', reading: '뉴', meaning: 'x', confusing: true }]);
+});
+
+ui('헷갈리는 용어를 섞어 보여주고, 목록이 갱신돼도 순서와 펼친 뜻을 유지한다', async () => {
+  const docs = Object.fromEntries(Object.entries(DOCS).map(([id, d]) => [id, { ...d, confusing: true }]));
+  const page = await browser.open({ docs });
+  assert.deepEqual(await page.run(`
+    const values = [0.9, 0.1, 0.5]; Math.random = () => values.shift() ?? 0;
+    const normal = names(); $('confusing-btn').click(); const mixed = names();
+    const hidden = !document.querySelector('#list').textContent.includes('기록하는');
+    row('git').querySelector('.term').click(); __emit(); await wait();
+    const same = names().join() === mixed.join() && row('git').textContent.includes('기록하는');
+    $('confusing-btn').click();
+    return [mixed.join() !== normal.join(), [...mixed].sort().join() === [...normal].sort().join(), hidden, same, names().join() === normal.join()];`),
+  [true, true, true, true, true]);
+});
+
+ui('별을 눌러도 키보드 초점이 그 별에 남는다', async () => {
+  const page = await browser.open({ docs: DOCS });
+  assert.deepEqual(await page.run(`
+    const star = row('push').querySelector('.star'); star.focus(); star.click(); await wait();
+    return [document.activeElement.className, document.activeElement.closest('li') === row('push'), document.activeElement.textContent];`),
+  ['star', true, '★']);
+});
+
+ui('동기화되지 않은 변경이 있으면 로그아웃 전에 묻는다', async () => {
+  const page = await browser.open({ docs: DOCS });
+  assert.deepEqual(await page.run(`
+    __setPending(1); document.querySelector('.star').click(); await wait();
+    __answer = false; $('logout-btn').click(); await wait();
+    const out = [__asked.length, !!window.__loggedOut, $('pending').hidden];
+    __setPending(0); await wait(100); return [...out, $('pending').hidden];`), [1, false, false, true]);
+});

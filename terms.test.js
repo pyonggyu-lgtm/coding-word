@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { termId, label, sortTerms, searchTerms, cleanTerm, checkTerm, findSimilar } from './terms.js';
+import { termId, label, sortTerms, searchTerms, cleanTerm, checkTerm, findSimilar, parseBackup } from './terms.js';
 import { SEED_TERMS } from './seed.js';
 
 const commit = { term: 'commit', reading: '커밋', meaning: '변경을 기록으로 남기는 것' };
@@ -74,6 +74,11 @@ test('띄어쓰기나 한글 읽기가 같은 용어를 찾는다', () => {
   assert.equal(findSimilar(all, { term: '환경변수', reading: '' }).id, 'e');
   assert.equal(findSimilar(all, { term: 'push', reading: '푸시' }), undefined);
   assert.equal(findSimilar(all, commit, 'c'), undefined);
+});
+
+test('백업 파일을 읽고, 잘못된 파일은 이유와 함께 거부한다', () => {
+  assert.deepEqual(parseBackup(JSON.stringify([commit])), [{ ...commit, confusing: false }]);
+  for (const bad of ['', 'x', '{}', 'null', '[null]', '[{"term":"a"}]']) assert.throws(() => parseBackup(bad), Error, bad);
 });
 
 test('기본 용어는 서로 다른 30개이고 영문에는 한글 읽기가 있다', () => {

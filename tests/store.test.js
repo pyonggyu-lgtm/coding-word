@@ -60,6 +60,11 @@ test('처음 10개만 받은 계정에는 새 용어만 더하고 사용자가 �
   assert.equal(docs.get(ref('refactoring')).meaning, '내가 쓴 뜻');
 });
 
+test('용어가 많아도 모두 가져온다', async () => {
+  await store.addTerms('me', Array.from({ length: 900 }, (_, i) => ({ term: `t${i}`, meaning: 'x' })));
+  assert.equal(count(), 900);
+});
+
 test('이름을 바꾸면 이전 문서를 지우고, 그대로면 덮어쓴다', async () => {
   await store.saveTerm('me', { term: 'a', meaning: '1' });
   await store.saveTerm('me', { term: 'A', meaning: '2' }, termId('a'));

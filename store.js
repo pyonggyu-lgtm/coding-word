@@ -5,6 +5,7 @@ import {
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   collection, doc, onSnapshot, writeBatch, updateDoc, deleteDoc, runTransaction, waitForPendingWrites,
+  terminate, clearIndexedDbPersistence,
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
 import { termId } from './terms.js';
@@ -19,7 +20,13 @@ const termDoc = (uid, id) => doc(db, 'users', uid, 'terms', id);
 
 export const watchUser = (callback) => onAuthStateChanged(auth, callback);
 export const login = () => signInWithPopup(auth, new GoogleAuthProvider());
-export const logout = () => signOut(auth);
+
+// 기기에 용어가 남지 않도록 캐시도 지운다. 다른 탭이 앱을 쓰고 있어 지우지 못하면 false를 돌려준다.
+export async function logout() {
+  await signOut(auth);
+  await terminate(db);
+  return clearIndexedDbPersistence(db).then(() => true, () => false);
+}
 
 // 새 기기의 빈 캐시는 "용어가 없음"이 아니라 "아직 받지 못함"이므로 loaded를 false로 알린다.
 export const watchTerms = (uid, onChange, onError) =>
@@ -40,6 +47,14 @@ export function saveTerm(uid, data, oldId) {
   batch.set(termDoc(uid, id), data);
   if (oldId && oldId !== id) batch.delete(termDoc(uid, oldId));
   return batch.commit();
+}
+
+export async function addTerms(uid, list) {
+  for (let i = 0; i < list.length; i += 400) {
+    const batch = writeBatch(db);
+    for (const t of list.slice(i, i + 400)) batch.set(termDoc(uid, termId(t.term)), t);
+    await batch.commit();
+  }
 }
 
 export const setConfusing = (uid, id, confusing) => updateDoc(termDoc(uid, id), { confusing });

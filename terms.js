@@ -37,3 +37,17 @@ export function findSimilar(terms, data, exceptId) {
   const wanted = names(data);
   return terms.find((t) => t.id !== exceptId && names(t).some((n) => wanted.includes(n)));
 }
+
+export function parseBackup(text) {
+  let list;
+  try {
+    list = JSON.parse(text);
+  } catch { /* 아래에서 같은 안내로 처리한다. */ }
+  if (!Array.isArray(list)) throw new Error('이 앱에서 내보낸 파일이 아닙니다.');
+  return list.map((raw, i) => {
+    const t = cleanTerm(raw ?? {});
+    const problem = checkTerm(t);
+    if (problem) throw new Error(`${i + 1}번째 용어를 가져올 수 없습니다. ${problem}`);
+    return t;
+  });
+}

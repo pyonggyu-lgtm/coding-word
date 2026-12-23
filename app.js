@@ -1,6 +1,6 @@
 import { SEED_TERMS } from './seed.js';
 import {
-  termId, label, sortTerms, searchTerms, cleanTerm, checkTerm, findSimilar,
+  termId, label, sortTerms, searchTerms, cleanTerm, checkTerm, findSimilar, parseBackup,
 } from './terms.js';
 import * as store from './store.js';
 
@@ -12,8 +12,10 @@ let terms = [];
 let original = null; // 수정 창을 열 때의 용어. 새로 추가할 때는 null이다.
 let confusingOnly = false;
 const revealed = new Set();
+const order = new Map(); // 헷갈리는 용어를 섞어 보여줄 때의 순서
 let stopWatching = () => {};
 let pendingCheck = 0;
+let pending = false;
 
 function showMessage(text) {
   $('message-text').textContent = text;
@@ -56,10 +58,14 @@ function showError(error) {
 // 서버가 모든 변경을 확인할 때까지 "동기화 대기 중"을 보여준다.
 function checkPending() {
   const check = ++pendingCheck;
-  $('pending').hidden = false;
+  const show = (on) => {
+    pending = on;
+    $('pending').hidden = !on;
+  };
+  show(true);
   store.pendingWrites()
     .catch(() => {}) // 로그아웃하면 대기가 취소된다.
-    .then(() => { if (check === pendingCheck) $('pending').hidden = true; });
+    .then(() => { if (check === pendingCheck) show(false); });
 }
 
 // 오프라인에서는 서버 응답이 오지 않으므로 기다리지 않는다.
@@ -76,11 +82,20 @@ function write(promise, onFail) {
 function setLoaded(loaded) {
   $('loading').hidden = loaded;
   $('confusing-btn').hidden = !loaded;
-  for (const id of ['add-btn', 'export-btn']) $(id).disabled = !loaded;
+  for (const id of ['add-btn', 'export-btn', 'import-btn']) $(id).disabled = !loaded;
+}
+
+// 헷갈리는 것만 볼 때마다 새로 섞고, 보는 동안에는 순서를 유지한다.
+function shuffled(list) {
+  for (const t of list) if (!order.has(t.id)) order.set(t.id, Math.random());
+  return list.sort((a, b) => order.get(a.id) - order.get(b.id));
 }
 
 function render() {
-  const found = searchTerms(terms, $('search').value, confusingOnly);
+  let found = searchTerms(terms, $('search').value, confusingOnly);
+  if (confusingOnly) found = shuffled(found);
+  const active = document.activeElement;
+  const activeId = active.closest('#list li')?.dataset.id;
   $('list').replaceChildren(...found.map((t) => {
     const button = document.createElement('button');
     button.type = 'button';
@@ -111,9 +126,15 @@ function render() {
     star.setAttribute('aria-pressed', !!t.confusing);
     star.addEventListener('click', () => write(store.setConfusing(uid, t.id, !t.confusing)));
     const item = document.createElement('li');
+    item.dataset.id = t.id;
     item.append(button, star);
     return item;
   }));
+  if (activeId) {
+    // 목록을 새로 그리면 초점이 사라지므로 같은 버튼에 돌려준다.
+    [...$('list').children].find((li) => li.dataset.id === activeId)
+      ?.querySelector(`.${active.className}`).focus({ preventScroll: true });
+  }
   const count = terms.filter((t) => t.confusing).length;
   $('confusing-btn').textContent = `★ 헷갈리는 것만 (${count})`;
   $('confusing-btn').setAttribute('aria-pressed', confusingOnly);
@@ -198,13 +219,24 @@ $('search').addEventListener('input', render);
 $('confusing-btn').addEventListener('click', () => {
   confusingOnly = !confusingOnly;
   revealed.clear();
+  order.clear();
   render();
 });
 $('login-btn').addEventListener('click', () => {
   showMessage('');
   store.login().catch(showError);
 });
-$('logout-btn').addEventListener('click', () => store.logout().catch(showError));
+$('logout-btn').addEventListener('click', async () => {
+  if (pending && !confirm('아직 동기화되지 않은 변경이 있습니다.\n지금 로그아웃하면 그 변경은 사라집니다. 계속할까요?')) return;
+  try {
+    if (!await store.logout()) {
+      alert('다른 탭이나 창에 이 앱이 열려 있어, 이 기기에 보관된 용어를 지우지 못했습니다.\n지우려면 다른 창을 모두 닫고 다시 로그인한 뒤 로그아웃해 주세요.');
+    }
+    location.reload();
+  } catch (error) {
+    showError(error);
+  }
+});
 
 store.watchUser((user) => {
   stopWatching();
@@ -251,6 +283,32 @@ $('export-btn').addEventListener('click', () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   $('menu').open = false;
+});
+
+$('import-btn').addEventListener('click', () => {
+  $('menu').open = false;
+  $('import-file').click();
+});
+$('import-file').addEventListener('change', async () => {
+  const [file] = $('import-file').files;
+  if (!file) return;
+  let list;
+  try {
+    list = parseBackup(await file.text());
+  } catch (error) {
+    return showMessage(error.message);
+  } finally {
+    $('import-file').value = ''; // 같은 파일을 다시 고를 수 있게 한다.
+  }
+  const fresh = new Map();
+  for (const t of list) {
+    const id = termId(t.term);
+    if (!fresh.has(id) && !terms.some((saved) => saved.id === id)) fresh.set(id, t);
+  }
+  if (!fresh.size) return showNotice('파일의 용어가 모두 이미 있습니다.');
+  if (!confirm(`새 용어 ${fresh.size}개를 가져올까요?\n이미 있는 용어는 바꾸지 않습니다.`)) return;
+  write(store.addTerms(uid, [...fresh.values()]), () => showNotice(''));
+  showNotice(`용어 ${fresh.size}개를 가져왔습니다.`);
 });
 
 const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;

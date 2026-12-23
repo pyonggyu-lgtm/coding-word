@@ -5,6 +5,8 @@
   --text: light-dark(#1d2422, #e8ecea);
   --muted: light-dark(#56625e, #a3b0ab);
   --line: light-dark(#d5dbd8, #3a4441);
+  --field: light-dark(#76827d, #7a8883);
+  --focus: light-dark(#1f6f5c, #4aa58e);
   --accent: #1f6f5c;
   --star: light-dark(#8a5a00, #ffc94d);
   --danger: light-dark(#b3261e, #ff9c94);
@@ -36,12 +38,12 @@ button, input, textarea {
   color: inherit;
   font: inherit;
 }
-input, textarea { width: 100%; }
+input, textarea { width: 100%; border-color: var(--field); }
 button { cursor: pointer; white-space: nowrap; }
 button:disabled { opacity: 0.5; cursor: default; }
 .primary { border-color: var(--accent); background: var(--accent); color: #fff; }
 .danger { margin-right: auto; color: var(--danger); }
-:focus-visible { outline: 3px solid #4aa58e; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 #login { padding-top: 25vh; text-align: center; }
 #login h1 { margin-bottom: 20px; }
