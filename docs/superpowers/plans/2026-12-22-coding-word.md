@@ -1,5 +1,7 @@
 # 바이브 코딩 용어 사전 앱 Implementation Plan
 
+> **처음 만들 때의 계획입니다.** 이후 바뀐 내용은 반영하지 않았습니다. 현재 사용법은 `README.md`, 현재 동작은 설계 문서를 보세요.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 폰과 PC에서 번갈아 저장해도 목록이 같은, 한국어 음성 입력이 되는 개인용 용어 사전 웹앱을 만든다.

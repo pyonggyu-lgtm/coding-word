@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { termId, label, sortTerms, searchTerms } from './terms.js';
+import { termId, label, sortTerms, searchTerms, cleanTerm, checkTerm, findSimilar } from './terms.js';
 import { SEED_TERMS } from './seed.js';
 
 const commit = { term: 'commit', reading: '커밋', meaning: '변경을 기록으로 남기는 것' };
@@ -56,6 +56,24 @@ test('헷갈린다고 표시한 용어만 골라 그 안에서 찾는다', () =>
   assert.deepEqual(searchTerms([starred, off, env], '', true), [starred]);
   assert.deepEqual(searchTerms([starred, off, env], '커밋', true), [starred]);
   assert.deepEqual(searchTerms([starred, off, env], '에이피', true), []);
+});
+
+test('저장할 값을 다듬고 깨진 문자와 너무 긴 값을 걸러 낸다', () => {
+  const t = cleanTerm({ term: ' a\ud83d ', reading: undefined, meaning: ' x\r\ny ', confusing: 1 });
+  assert.deepEqual(t, { term: 'a\ufffd', reading: '', meaning: 'x\ny', confusing: false });
+  assert.ok(termId(t.term));
+  assert.equal(checkTerm(t), '');
+  assert.ok(checkTerm({ ...t, meaning: '' }));
+  assert.ok(checkTerm({ ...t, term: '가'.repeat(101) }));
+  assert.ok(checkTerm({ ...t, meaning: '가'.repeat(2001) }));
+});
+
+test('띄어쓰기나 한글 읽기가 같은 용어를 찾는다', () => {
+  const all = [{ ...commit, id: 'c' }, { ...env, id: 'e' }];
+  assert.equal(findSimilar(all, { term: '커밋', reading: '' }).id, 'c');
+  assert.equal(findSimilar(all, { term: '환경변수', reading: '' }).id, 'e');
+  assert.equal(findSimilar(all, { term: 'push', reading: '푸시' }), undefined);
+  assert.equal(findSimilar(all, commit, 'c'), undefined);
 });
 
 test('기본 용어는 서로 다른 30개이고 영문에는 한글 읽기가 있다', () => {

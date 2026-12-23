@@ -11,8 +11,6 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <p id="message" role="alert" hidden></p>
-
   <section id="login" hidden>
     <h1>코딩 용어 사전</h1>
     <button id="login-btn" class="primary" type="button">구글로 로그인</button>
@@ -39,6 +37,17 @@
     <ul id="list"></ul>
     <p id="empty" hidden></p>
   </main>
+
+  <div id="toast">
+    <div id="message" role="alert" hidden>
+      <span id="message-text"></span>
+      <button id="message-close" type="button">닫기</button>
+    </div>
+    <div id="notice" role="status" hidden>
+      <span id="notice-text"></span>
+      <button id="undo-btn" type="button">실행 취소</button>
+    </div>
+  </div>
 
   <dialog id="editor" aria-labelledby="editor-title">
     <form id="form" novalidate>

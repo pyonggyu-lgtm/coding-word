@@ -14,3 +14,26 @@ export function searchTerms(terms, query, confusingOnly = false) {
   return terms.filter((t) => (!confusingOnly || t.confusing)
     && [label(t), t.meaning].some((v) => searchKey(v).includes(q)));
 }
+
+const clean = (value) => (typeof value === 'string' ? value.toWellFormed().replaceAll('\r\n', '\n').trim() : '');
+
+export const cleanTerm = (t) => ({
+  term: clean(t.term),
+  reading: clean(t.reading),
+  meaning: clean(t.meaning),
+  confusing: t.confusing === true,
+});
+
+// 저장할 수 없으면 이유를, 저장할 수 있으면 빈 글자를 돌려준다.
+export function checkTerm(t) {
+  if (!t.term || !t.meaning) return '용어와 뜻을 모두 입력해 주세요.';
+  if (t.term.length > 100 || t.reading.length > 100) return '용어와 한글 읽기는 100자까지 저장할 수 있습니다.';
+  if (t.meaning.length > 2000) return '뜻은 2,000자까지 저장할 수 있습니다.';
+  return '';
+}
+
+export function findSimilar(terms, data, exceptId) {
+  const names = (t) => [t.term, t.reading].filter(Boolean).map(searchKey);
+  const wanted = names(data);
+  return terms.find((t) => t.id !== exceptId && names(t).some((n) => wanted.includes(n)));
+}

@@ -1,5 +1,5 @@
 // 앱 파일을 고친 뒤에는 `npm run stamp`로 버전을 바꾼다. 그래야 새 파일이 배포된다.
-const VERSION = '47e849103b49';
+const VERSION = '850304ccf2ff';
 const PREFIX = 'coding-word-';
 const CACHE = PREFIX + VERSION;
 const SDK = 'https://www.gstatic.com/firebasejs/13.5.1/';

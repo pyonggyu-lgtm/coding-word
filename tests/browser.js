@@ -97,13 +97,21 @@ export async function startBrowser() {
       }
       await sleep(100);
     };
+    // 실제 사용자처럼 누르고 입력한다.
+    const type = async (id, text) => {
+      const [x, y] = await run(`const b = $('${id}').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]`);
+      for (const kind of ['mousePressed', 'mouseReleased']) {
+        await send('Input.dispatchMouseEvent', { type: kind, x, y, button: 'left', clickCount: 1 });
+      }
+      await send('Input.insertText', { text });
+    };
     await send('Runtime.enable');
     await send('Page.enable');
     await send('Page.bringToFront');
     await send('Emulation.setDeviceMetricsOverride', { width, height: 700, deviceScaleFactor: 1, mobile: true });
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__opt = ${JSON.stringify(opt)};${HELPERS}` });
     await goto();
-    return { run, goto, press, send, errors };
+    return { run, goto, press, type, send, errors };
   }
 
   async function close() {
