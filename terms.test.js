@@ -35,6 +35,17 @@ test('용어, 한글 읽기, 뜻에서 찾는다', () => {
   assert.deepEqual(searchTerms(all, '없는말'), []);
 });
 
+test('띄어쓰기가 달라도, 화면에 보이는 이름으로도 찾는다', () => {
+  const pr = { term: 'pull request', reading: '풀 리퀘스트', meaning: '합쳐 달라는 요청' };
+  assert.deepEqual(searchTerms([env, pr], '환경변수'), [env]);
+  assert.deepEqual(searchTerms([env, pr], '풀리퀘스트'), [pr]);
+  assert.deepEqual(searchTerms([commit, api], 'commit(커밋)'), [commit]);
+});
+
+test('한글 읽기가 없는 문서가 있어도 검색이 멈추지 않는다', () => {
+  assert.deepEqual(searchTerms([{ term: 'a', meaning: 'x' }], 'zzz'), []);
+});
+
 test('검색어가 비어 있으면 전체를 돌려준다', () => {
   assert.deepEqual(searchTerms([commit, api], '  '), [commit, api]);
 });

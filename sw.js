@@ -1,5 +1,7 @@
+// 앱 파일을 고친 뒤에는 `npm run stamp`로 버전을 바꾼다. 그래야 새 파일이 배포된다.
+const VERSION = '47e849103b49';
 const PREFIX = 'coding-word-';
-const CACHE = `${PREFIX}v1`;
+const CACHE = PREFIX + VERSION;
 const SDK = 'https://www.gstatic.com/firebasejs/13.5.1/';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'store.js', 'terms.js', 'seed.js',
@@ -9,7 +11,9 @@ const FILES = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()),
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
   );
 });
 
@@ -24,25 +28,14 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-async function fromNetwork(request) {
-  const cache = await caches.open(CACHE);
-  try {
-    const response = await fetch(request);
-    if (response.ok) await cache.put(request, response.clone());
-    return response;
-  } catch (error) {
-    const saved = await cache.match(request, { ignoreSearch: true });
-    if (saved) return saved;
-    throw error;
-  }
-}
-
+// 보관본을 먼저 쓰므로 인터넷이 느려도 바로 열린다. 새 버전은 다음에 열 때 보인다.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
-  if (request.url.startsWith(SDK)) {
-    event.respondWith(caches.match(request).then((saved) => saved ?? fetch(request)));
-  } else if (request.url.startsWith(self.registration.scope)) {
-    event.respondWith(fromNetwork(request));
-  }
+  if (!request.url.startsWith(SDK) && !request.url.startsWith(self.registration.scope)) return;
+  event.respondWith(
+    caches.open(CACHE)
+      .then((cache) => cache.match(request, { ignoreSearch: true }))
+      .then((saved) => saved ?? fetch(request)),
+  );
 });

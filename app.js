@@ -50,6 +50,13 @@ function write(promise) {
   checkPending();
 }
 
+// 목록을 받기 전에는 중복을 확인할 수 없으므로 추가를 막는다.
+function setLoaded(loaded) {
+  $('loading').hidden = loaded;
+  $('confusing-btn').hidden = !loaded;
+  for (const id of ['add-btn', 'export-btn']) $(id).disabled = !loaded;
+}
+
 function render() {
   const found = searchTerms(terms, $('search').value, confusingOnly);
   $('list').replaceChildren(...found.map((t) => {
@@ -156,13 +163,19 @@ store.watchUser((user) => {
   if ($('editor').open) $('editor').close();
   $('login').hidden = !!user;
   $('main').hidden = !user;
+  setLoaded(false);
   if (!user) return;
 
   showMessage('');
-  stopWatching = store.watchTerms(uid, (list) => {
+  stopWatching = store.watchTerms(uid, (list, loaded) => {
+    if (!loaded) return;
     terms = sortTerms(list);
+    setLoaded(true);
     render();
-  }, showError);
+  }, (error) => {
+    $('loading').hidden = true;
+    showError(error);
+  });
   store.seedOnce(uid, SEED_TERMS).catch((error) => {
     if (error.code !== 'unavailable') showError(error); // 오프라인이면 다음 실행 때 다시 확인한다.
   });
@@ -229,4 +242,9 @@ if (Recognition) {
   $('editor').addEventListener('close', () => listening?.abort());
 }
 
-navigator.serviceWorker?.register('sw.js').catch(console.error);
+// 개발할 때는 고친 내용이 바로 보이도록 보관본을 쓰지 않는다.
+if (location.hostname === 'localhost') {
+  navigator.serviceWorker?.getRegistration().then((r) => r?.unregister());
+} else {
+  navigator.serviceWorker?.register('sw.js').catch(console.error);
+}

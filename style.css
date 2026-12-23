@@ -38,6 +38,7 @@ button, input, textarea {
 }
 input, textarea { width: 100%; }
 button { cursor: pointer; white-space: nowrap; }
+button:disabled { opacity: 0.5; cursor: default; }
 .primary { border-color: var(--accent); background: var(--accent); color: #fff; }
 .danger { margin-right: auto; color: var(--danger); }
 :focus-visible { outline: 3px solid #4aa58e; outline-offset: 2px; }
@@ -45,9 +46,9 @@ button { cursor: pointer; white-space: nowrap; }
 #login { padding-top: 25vh; text-align: center; }
 #login h1 { margin-bottom: 20px; }
 #message, #form-error { color: var(--danger); }
-#pending, #empty { color: var(--muted); }
+#pending, #empty, #loading { color: var(--muted); }
 #pending { margin: 8px 0 0; font-size: 0.9rem; }
-#empty { padding: 32px 0; text-align: center; }
+#empty, #loading { padding: 32px 0; text-align: center; }
 
 header { display: flex; align-items: center; justify-content: space-between; }
 #menu { position: relative; }

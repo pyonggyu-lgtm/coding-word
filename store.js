@@ -21,10 +21,15 @@ export const watchUser = (callback) => onAuthStateChanged(auth, callback);
 export const login = () => signInWithPopup(auth, new GoogleAuthProvider());
 export const logout = () => signOut(auth);
 
+// 새 기기의 빈 캐시는 "용어가 없음"이 아니라 "아직 받지 못함"이므로 loaded를 false로 알린다.
 export const watchTerms = (uid, onChange, onError) =>
   onSnapshot(
     collection(db, 'users', uid, 'terms'),
-    (snapshot) => onChange(snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    { includeMetadataChanges: true },
+    (snapshot) => onChange(
+      snapshot.docs.map((d) => ({ id: d.id, ...d.data() })),
+      !(snapshot.empty && snapshot.metadata.fromCache),
+    ),
     onError,
   );
 
